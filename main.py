@@ -84,7 +84,7 @@ async def main():
                     ).replace('"', "").replace("'", "")
                     if browserPath != "":
 
-                        if any(char in browserPath for char in ['&', '|', ';', '$', '`', '(', ')', '{', '}', '[', ']']):
+                        if any(char in browserPath for char in ['&', '|', ';', ', '`', '(', ')', '{', '}', '[', ']']):
                             print("Invalid characters detected in browser path. Please enter a valid executable path.")
                         elif not browserPath.lower().endswith(('.exe', '.app', '.bin')) and os.name == 'nt':
                             print("Browser path should end with .exe on Windows.")
@@ -182,7 +182,7 @@ async def main():
     ).strip()
 
     if captchaBypass:
-        if not re.match(r'^[a-zA-Z0-9_-]+$', captchaBypass):
+        if not re.match(r'^[a-zA-Z0-9_-]+, captchaBypass):
             print("Warning: API key contains invalid characters. Only letters, numbers, hyphens and underscores are allowed.")
             captchaBypass = ""
         elif len(captchaBypass) < 10:
@@ -237,7 +237,7 @@ async def main():
 
         valid_followUserList = []
         for user in followUserList:
-            if re.match(r'^[a-zA-Z0-9_]+$', user) and len(user) <= 20:
+            if re.match(r'^[a-zA-Z0-9_]+, user) and len(user) <= 20:
                 valid_followUserList.append(user)
             else:
                 print(f"Invalid username '{user}' - usernames can only contain letters, numbers, and underscores (max 20 chars)")
@@ -272,6 +272,40 @@ async def main():
             else:
                 print(result[1])
     proxyNumber = len(usableProxies)
+
+    def save_account_immediately(account):
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        try:
+            with open("accounts.txt", "a", encoding="utf-8") as f:
+                f.write(
+                    f"Username: {account['username']}, Password: {account['password']}, Email: {account['email']}, Email Password: {account['emailPassword']} (Created at {timestamp})\n"
+                )
+        except Exception as e:
+            print(f"Error writing to accounts.txt: {e}")
+
+        try:
+            with open("cookies.json", "r", encoding="utf-8") as file:
+                existingData = json.load(file)
+        except FileNotFoundError:
+            existingData = []
+        except Exception as e:
+            print(f"Error reading cookies.json: {e}")
+            existingData = []
+
+        accountData = {
+            "username": account["username"],
+            "password": account["password"],
+            "email": account["email"],
+            "emailPassword": account["emailPassword"],
+            "cookies": account["cookies"]
+        }
+        existingData.append(accountData)
+
+        try:
+            with open("cookies.json", "w", encoding="utf-8") as jsonFile:
+                json.dump(existingData, jsonFile, indent=4)
+        except Exception as e:
+            print(f"Error writing to cookies.json: {e}")
 
     for x in range(int(executionCount)):
         captchaPresence = True
@@ -606,7 +640,10 @@ async def main():
                     chrome.set.cookies.clear()
                     chrome.clear_cache()
                     chrome.quit()
-                    accounts.append({"username": username, "password": passw, "email": email, "emailPassword": emailPassword, "cookies": accountCookies})
+                    
+                    current_account = {"username": username, "password": passw, "email": email, "emailPassword": emailPassword, "cookies": accountCookies}
+                    accounts.append(current_account)
+                    save_account_immediately(current_account)
 
                     if 'follow_error' in locals() and follow_error is not None:
                         bar.set_description(f"Finished account generation with errors [{x + 1}/{executionCount}]")
@@ -649,7 +686,11 @@ async def main():
                 chrome.quit()
                 email = None
                 emailPassword = None
-                accounts.append({"username": username, "password": passw, "email": email, "emailPassword": emailPassword, "cookies": accountCookies})
+                
+                current_account = {"username": username, "password": passw, "email": email, "emailPassword": emailPassword, "cookies": accountCookies}
+                accounts.append(current_account)
+                save_account_immediately(current_account)
+                
                 bar.set_description(f"Finished account generation [{x + 1}/{executionCount}]")
 
                 remaining = max(0, 100 - bar.n)
@@ -661,46 +702,7 @@ async def main():
         print("No accounts were successfully created.")
         return
 
-    try:
-        with open("accounts.txt", "a", encoding="utf-8") as f:
-            for account in accounts:
-                timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                f.write(
-                    f"Username: {account['username']}, Password: {account['password']}, Email: {account['email']}, Email Password: {account['emailPassword']} (Created at {timestamp})\n"
-                )
-    except Exception as e:
-        print(f"Error writing to accounts.txt: {e}")
-
     print("\033[1m" "Credentials:")
-
-    try:
-        with open("cookies.json", "r", encoding="utf-8") as file:
-            existingData = json.load(file)
-    except FileNotFoundError:
-        existingData = []
-    except Exception as e:
-        print(f"Error reading cookies.json: {e}")
-        existingData = []
-
-    accountsData = []
-
-    for account in accounts:
-        accountData = {
-            "username": account["username"],
-            "password": account["password"],
-            "email": account["email"],
-            "emailPassword": account["emailPassword"],
-            "cookies": account["cookies"]
-        }
-        accountsData.append(accountData)
-
-    existingData.extend(accountsData)
-
-    try:
-        with open("cookies.json", "w", encoding="utf-8") as jsonFile:
-            json.dump(existingData, jsonFile, indent=4)
-    except Exception as e:
-        print(f"Error writing to cookies.json: {e}")
 
     for account in accounts:
         print(f"Username: {account['username']}, Password: {'*' * len(account['password'])}, Email: {account['email']}, Email Password: {'*' * len(account['emailPassword']) if account['emailPassword'] is not None else 'N/A'}")
@@ -712,7 +714,7 @@ async def main():
     if accountManagerFormat.lower() in ["y", "yes"]:
         accountManagerFormatString = ""
 
-        for account in accountsData:
+        for account in accounts:
             roblosecurityCookie = None
             for cookie in account["cookies"]:
                 if cookie["name"] == ".ROBLOSECURITY":
